@@ -12,7 +12,8 @@ import (
 
 // configureCompletion adapts the completion command that the command-line
 // library generates: its scripts complete "git-drill <TAB>" only, and users
-// type "git drill <TAB>".
+// type "git drill <TAB>". The bash and zsh scripts are git-drill's own; the
+// fish script is the library's.
 func configureCompletion(cmd *cli.Command) {
 	cmd.Hidden = false
 	cmd.Usage = "print a shell completion script"
@@ -48,7 +49,7 @@ fish:
 		print := shell.Action
 		switch shell.Name {
 		case "bash":
-			print = appendScript(print, completion.BashGitBridge)
+			print = printScript(completion.Bash)
 		case "zsh":
 			print = printScript(completion.Zsh)
 		}
@@ -58,16 +59,6 @@ fish:
 			}
 			return print(ctx, cmd)
 		}
-	}
-}
-
-func appendScript(action cli.ActionFunc, script string) cli.ActionFunc {
-	return func(ctx context.Context, cmd *cli.Command) error {
-		if err := action(ctx, cmd); err != nil {
-			return err
-		}
-		_, err := io.WriteString(cmd.Root().Writer, script)
-		return err
 	}
 }
 

@@ -11,7 +11,7 @@ func TestCompletionScripts(t *testing.T) {
 		want  []string
 	}{
 		// "complete ... git-drill" completes the binary; _git_drill is what git's completion calls.
-		{shell: "bash", want: []string{"complete -o bashdefault -o default -F __git-drill_bash_autocomplete git-drill\n", "\n_git_drill() {\n"}},
+		{shell: "bash", want: []string{"complete -o bashdefault -o default -F __git_drill_main git-drill\n", "\n_git_drill() {\n"}},
 		// zsh's git completion calls _git-drill with "drill" as the first word.
 		{shell: "zsh", want: []string{"#compdef git-drill\n", "request[1]=git-drill\n"}},
 		{shell: "fish", want: []string{"complete -c git-drill "}},
