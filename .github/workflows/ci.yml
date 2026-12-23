@@ -42,7 +42,7 @@ jobs:
       - name: Install the shells the completion tests use
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends bash-completion zsh
-      - run: go test -race ./...
+      - run: make test
 
   lint:
     runs-on: ubuntu-latest
@@ -55,6 +55,12 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
+          # The files hashed into the cache key. setup-go does not put the job's
+          # name in it, and a cache is never overwritten: with the same files,
+          # the first job to finish would decide what all of them restore.
+          cache-dependency-path: |
+            go.mod
+            .golangci.yml
       - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           # Keep in step with golangciLintVersion in .devcontainer/devcontainer.json.
@@ -76,6 +82,10 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
+          # A cache of its own, see lint; the Makefile names the govulncheck version.
+          cache-dependency-path: |
+            go.mod
+            Makefile
       # govulncheck at the version the Makefile names, the one "make check"
       # runs, and not whichever is the latest on the day.
       - run: make vuln
@@ -98,6 +108,10 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
+          # A cache of its own, see lint.
+          cache-dependency-path: |
+            go.mod
+            .goreleaser.yaml
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           # Keep in step with GORELEASER_VERSION in the Makefile.
