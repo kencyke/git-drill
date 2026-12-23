@@ -59,10 +59,11 @@ func New(o Options) *cli.Command {
 		Commands: []*cli.Command{
 			manCommand(),
 		},
-		Reader:    o.Stdin,
-		Writer:    o.Stdout,
-		ErrWriter: o.Stderr,
-		Suggest:   true,
+		EnableShellCompletion:           true,
+		ConfigureShellCompletionCommand: configureCompletion,
+		Reader:                          o.Stdin,
+		Writer:                          o.Stdout,
+		ErrWriter:                       o.Stderr,
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: flagVerbose, Usage: "print each git command before it runs"},
 		},
@@ -101,10 +102,8 @@ func gitFrom(ctx context.Context) git.Git {
 	return g
 }
 
+// unknownCommand does not guess what the user meant: the library's suggestion
+// is the closest name however far off, such as "completion" for "nope".
 func unknownCommand(cmd *cli.Command, name string) error {
-	err := fmt.Errorf("'%s' is not a %s command", name, cmd.FullName())
-	if suggestion := cli.SuggestCommand(cmd.VisibleCommands(), name); suggestion != "" {
-		err = fmt.Errorf("%w; did you mean '%s'?", err, suggestion)
-	}
-	return newUsageError(cmd, err)
+	return newUsageError(cmd, fmt.Errorf("'%s' is not a %s command", name, cmd.FullName()))
 }

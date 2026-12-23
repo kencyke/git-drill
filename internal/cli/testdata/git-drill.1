@@ -5,6 +5,7 @@ git\-drill \- extra git commands
 .nf
 \fBgit drill\fR [<options>] <command> [<args>]
 \fBgit drill man\fR
+\fBgit drill completion\fR bash|zsh|fish
 .fi
 .SH "DESCRIPTION"
 Run a command as "git drill <command>".
@@ -34,5 +35,42 @@ mkdir \-p ~/.local/share/man/man1
 git drill man > ~/.local/share/man/man1/git\-drill.1
 .fi
 .RE
+.SS "completion"
+Print a shell completion script.
+.PP
+Prints a script that completes both "git drill <TAB>" and "git\-drill <TAB>".
+.PP
+Completing "git drill <TAB>" also needs git's own completion for the shell to be set up.
+.PP
+bash, with the bash\-completion package. The file must be named git\-drill, because git's completion loads it by that name:
+.PP
+.RS "4"
+.nf
+mkdir \-p ~/.local/share/bash\-completion/completions
+git drill completion bash > ~/.local/share/bash\-completion/completions/git\-drill
+.fi
+.RE
+.PP
+zsh, for a directory that is in $fpath:
+.PP
+.RS "4"
+.nf
+git drill completion zsh > ~/.zfunc/_git\-drill
+.fi
+.RE
+.PP
+fish:
+.PP
+.RS "4"
+.nf
+git drill completion fish > ~/.config/fish/completions/git\-drill.fish
+.fi
+.RE
+.SS "completion bash"
+Print the completion script for bash.
+.SS "completion zsh"
+Print the completion script for zsh.
+.SS "completion fish"
+Print the completion script for fish.
 .SH "SEE ALSO"
 \fBgit\fR(1)
