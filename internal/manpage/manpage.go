@@ -7,6 +7,7 @@
 package manpage
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -153,10 +154,10 @@ func (p *page) flags(flags []cli.Flag) {
 // in backquotes in the usage text names the flag's value.
 func placeholderAndUsage(doc cli.DocGenerationFlag) (placeholder, usage string) {
 	usage = doc.GetUsage()
-	if open := strings.IndexByte(usage, '`'); open >= 0 {
-		if length := strings.IndexByte(usage[open+1:], '`'); length >= 0 {
-			placeholder = usage[open+1 : open+1+length]
-			usage = usage[:open] + placeholder + usage[open+length+2:]
+	if before, quoted, opened := strings.Cut(usage, "`"); opened {
+		if name, after, closed := strings.Cut(quoted, "`"); closed {
+			placeholder = name
+			usage = before + name + after
 		}
 	}
 	if !doc.TakesValue() {
@@ -175,7 +176,7 @@ func placeholderAndUsage(doc cli.DocGenerationFlag) (placeholder, usage string) 
 // in git's own manual pages.
 func flagNames(names []string, placeholder string) string {
 	names = slices.Clone(names)
-	slices.SortStableFunc(names, func(a, b string) int { return len(a) - len(b) })
+	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(len(a), len(b)) })
 	rendered := make([]string, len(names))
 	for i, name := range names {
 		switch {

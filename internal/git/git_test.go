@@ -2,7 +2,6 @@ package git_test
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"path/filepath"
 	"slices"
@@ -14,13 +13,11 @@ import (
 	"github.com/kencyke/git-drill/internal/testutil/gittest"
 )
 
-var ctx = context.Background()
-
 func TestOutputDropsTheFinalNewline(t *testing.T) {
 	repo := gittest.NewRepo(t)
 	g := git.New(proc.Runner{}).In(repo.Dir)
 
-	top, err := g.Output(ctx, "rev-parse", "--show-toplevel")
+	top, err := g.Output(t.Context(), "rev-parse", "--show-toplevel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,10 +30,10 @@ func TestOutputFailureExplainsItself(t *testing.T) {
 	gittest.Isolate(t)
 	dir := t.TempDir()
 
-	_, err := git.New(proc.Runner{}).In(dir).Output(ctx, "rev-parse", "--show-toplevel")
+	_, err := git.New(proc.Runner{}).In(dir).Output(t.Context(), "rev-parse", "--show-toplevel")
 
-	var procErr *proc.Error
-	if !errors.As(err, &procErr) {
+	procErr, ok := errors.AsType[*proc.Error](err)
+	if !ok {
 		t.Fatalf("error = %v, want *proc.Error", err)
 	}
 	if procErr.ExitCode != 128 {
@@ -57,7 +54,7 @@ func TestOutputZSplitsRecords(t *testing.T) {
 	repo.Git("add", "--all")
 	g := git.New(proc.Runner{}).In(repo.Dir)
 
-	files, err := g.OutputZ(ctx, "ls-files", "-z")
+	files, err := g.OutputZ(t.Context(), "ls-files", "-z")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +63,7 @@ func TestOutputZSplitsRecords(t *testing.T) {
 		t.Errorf("files = %q, want %q", files, want)
 	}
 
-	none, err := g.OutputZ(ctx, "ls-files", "-z", "--", "no-such-dir")
+	none, err := g.OutputZ(t.Context(), "ls-files", "-z", "--", "no-such-dir")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +78,7 @@ func TestRunShowsGitsOutput(t *testing.T) {
 	var stdout bytes.Buffer
 	g := git.New(proc.Runner{Stdout: &stdout}).In(repo.Dir)
 
-	if err := g.Run(ctx, "log", "--format=%s"); err != nil {
+	if err := g.Run(t.Context(), "log", "--format=%s"); err != nil {
 		t.Fatal(err)
 	}
 	if stdout.String() != "first\n" {
@@ -97,14 +94,14 @@ func TestWithEnvAppliesToOneGitOnly(t *testing.T) {
 	g := git.New(proc.Runner{}).In(repo.Dir)
 	scratch := g.WithEnv("GIT_INDEX_FILE=" + filepath.Join(t.TempDir(), "index"))
 
-	if _, err := scratch.Output(ctx, "add", "--all"); err != nil {
+	if _, err := scratch.Output(t.Context(), "add", "--all"); err != nil {
 		t.Fatal(err)
 	}
-	inScratch, err := scratch.OutputZ(ctx, "ls-files", "-z")
+	inScratch, err := scratch.OutputZ(t.Context(), "ls-files", "-z")
 	if err != nil {
 		t.Fatal(err)
 	}
-	inReal, err := g.OutputZ(ctx, "ls-files", "-z")
+	inReal, err := g.OutputZ(t.Context(), "ls-files", "-z")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +114,7 @@ func TestWithStdin(t *testing.T) {
 	repo := gittest.NewRepo(t)
 	g := git.New(proc.Runner{}).In(repo.Dir).WithStdin(strings.NewReader("content"))
 
-	id, err := g.Output(ctx, "hash-object", "--stdin")
+	id, err := g.Output(t.Context(), "hash-object", "--stdin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +133,7 @@ func TestInOtherRepoIgnoresTheInheritedRepository(t *testing.T) {
 	g := git.New(proc.Runner{})
 
 	// In keeps the inherited repository: this is the hazard InOtherRepo exists for.
-	same, err := g.In(other.Dir).Output(ctx, "rev-parse", "--absolute-git-dir")
+	same, err := g.In(other.Dir).Output(t.Context(), "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,11 +141,11 @@ func TestInOtherRepoIgnoresTheInheritedRepository(t *testing.T) {
 		t.Fatalf("In: git dir = %q, want the inherited %q", same, want)
 	}
 
-	otherGit, err := g.InOtherRepo(ctx, other.Dir)
+	otherGit, err := g.InOtherRepo(t.Context(), other.Dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, err := otherGit.Output(ctx, "rev-parse", "--absolute-git-dir")
+	found, err := otherGit.Output(t.Context(), "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +154,7 @@ func TestInOtherRepoIgnoresTheInheritedRepository(t *testing.T) {
 	}
 
 	// Configuration from the command line of the original git still applies.
-	branch, err := otherGit.Output(ctx, "config", "--get", "init.defaultBranch")
+	branch, err := otherGit.Output(t.Context(), "config", "--get", "init.defaultBranch")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +168,7 @@ func TestTraceShowsEveryGitCommand(t *testing.T) {
 	var trace bytes.Buffer
 	g := git.New(proc.Runner{Trace: &trace}).In(repo.Dir).WithEnv("GIT_OPTIONAL_LOCKS=0")
 
-	if _, err := g.Output(ctx, "status", "--porcelain"); err != nil {
+	if _, err := g.Output(t.Context(), "status", "--porcelain"); err != nil {
 		t.Fatal(err)
 	}
 	want := "+ GIT_OPTIONAL_LOCKS=0 git status --porcelain  # in " + repo.Dir + "\n"

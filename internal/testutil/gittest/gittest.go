@@ -3,7 +3,6 @@
 package gittest
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,9 +93,12 @@ func InitRepo(t testing.TB) Repo {
 }
 
 // Git runs git in the repository and returns its output. A failure fails the test.
+//
+// It uses the test's context, which is cancelled before t.Cleanup functions
+// run, so it cannot be called from one.
 func (r Repo) Git(args ...string) string {
 	r.t.Helper()
-	out, err := git.New(proc.Runner{}).In(r.Dir).Output(context.Background(), args...)
+	out, err := git.New(proc.Runner{}).In(r.Dir).Output(r.t.Context(), args...)
 	if err != nil {
 		r.t.Fatal(err)
 	}

@@ -17,7 +17,7 @@ func run(t *testing.T, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	root := New(Options{Version: "v0.0.0-test", Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut})
-	err := root.Run(context.Background(), append([]string{rootName}, args...))
+	err := root.Run(t.Context(), append([]string{rootName}, args...))
 	code = report(err, &errOut)
 	return out.String(), errOut.String(), code
 }
@@ -76,7 +76,7 @@ func runWithProbe(t *testing.T, args ...string) (stdout, stderr string, code int
 			return err
 		},
 	})
-	err := root.Run(context.Background(), append([]string{rootName}, args...))
+	err := root.Run(t.Context(), append([]string{rootName}, args...))
 	code = report(err, &errOut)
 	return out.String(), errOut.String(), code
 }

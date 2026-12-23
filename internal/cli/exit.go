@@ -42,14 +42,12 @@ func report(err error, stderr io.Writer) int {
 	}
 	message := fmt.Sprintf("%s: %v\n", rootName, err)
 	code := exitFailure
-	var usage *usageError
-	if errors.As(err, &usage) {
+	if usage, ok := errors.AsType[*usageError](err); ok {
 		message += fmt.Sprintf("See '%s -h'.\n", usage.command)
 		code = exitUsage
 	}
 	// The only exit code urfave/cli picks itself is 3, for "help <unknown topic>".
-	var coder cli.ExitCoder
-	if errors.As(err, &coder) && coder.ExitCode() == libraryUnknownHelpTopic {
+	if coder, ok := errors.AsType[cli.ExitCoder](err); ok && coder.ExitCode() == libraryUnknownHelpTopic {
 		code = exitUsage
 	}
 	// A failed write to stderr has nowhere left to be reported.

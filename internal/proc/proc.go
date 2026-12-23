@@ -63,8 +63,7 @@ func (e *Error) Error() string {
 	if e.Dir != "" {
 		fmt.Fprintf(&b, " in %s", e.Dir)
 	}
-	var exit *exec.ExitError
-	if errors.As(e.Err, &exit) && e.ExitCode >= 0 {
+	if _, exited := errors.AsType[*exec.ExitError](e.Err); exited && e.ExitCode >= 0 {
 		fmt.Fprintf(&b, " exited with %d", e.ExitCode)
 	} else {
 		fmt.Fprintf(&b, " failed: %v", e.Err)

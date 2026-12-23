@@ -78,7 +78,7 @@ func render(t *testing.T) []byte {
 	var out bytes.Buffer
 	root := sample()
 	root.Writer = &out
-	if err := root.Run(context.Background(), []string{"git-sample", "man"}); err != nil {
+	if err := root.Run(t.Context(), []string{"git-sample", "man"}); err != nil {
 		t.Fatal(err)
 	}
 	return out.Bytes()
@@ -138,7 +138,7 @@ func TestGroffAcceptsThePage(t *testing.T) {
 	}
 	var stderr bytes.Buffer
 	runner := proc.Runner{Stdout: &bytes.Buffer{}, Stderr: &stderr}
-	if err := runner.Run(context.Background(), proc.Command{Name: "groff", Args: []string{"-man", "-ww", "-Tutf8", file}}); err != nil {
+	if err := runner.Run(t.Context(), proc.Command{Name: "groff", Args: []string{"-man", "-ww", "-Tutf8", file}}); err != nil {
 		t.Skipf("groff is not usable here: %v", err)
 	}
 	if stderr.Len() > 0 {

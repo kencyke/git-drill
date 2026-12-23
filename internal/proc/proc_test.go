@@ -15,7 +15,7 @@ func sh(script string) Command {
 }
 
 func TestOutputReturnsStdout(t *testing.T) {
-	out, err := Runner{}.Output(context.Background(), sh("printf 'a\\n'; printf 'noise' >&2"))
+	out, err := Runner{}.Output(t.Context(), sh("printf 'a\\n'; printf 'noise' >&2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,9 +25,9 @@ func TestOutputReturnsStdout(t *testing.T) {
 }
 
 func TestOutputFailureCarriesExitCodeAndStderr(t *testing.T) {
-	_, err := Runner{}.Output(context.Background(), sh("echo reason >&2; exit 3"))
-	var procErr *Error
-	if !errors.As(err, &procErr) {
+	_, err := Runner{}.Output(t.Context(), sh("echo reason >&2; exit 3"))
+	procErr, ok := errors.AsType[*Error](err)
+	if !ok {
 		t.Fatalf("error = %v, want *Error", err)
 	}
 	if procErr.ExitCode != 3 {
@@ -40,9 +40,9 @@ func TestOutputFailureCarriesExitCodeAndStderr(t *testing.T) {
 }
 
 func TestOutputFailureToStart(t *testing.T) {
-	_, err := Runner{}.Output(context.Background(), Command{Name: "git-drill-no-such-program"})
-	var procErr *Error
-	if !errors.As(err, &procErr) {
+	_, err := Runner{}.Output(t.Context(), Command{Name: "git-drill-no-such-program"})
+	procErr, ok := errors.AsType[*Error](err)
+	if !ok {
 		t.Fatalf("error = %v, want *Error", err)
 	}
 	if procErr.ExitCode != -1 {
@@ -56,7 +56,7 @@ func TestOutputFailureToStart(t *testing.T) {
 func TestRunStreamsToTheRunner(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	r := Runner{Stdin: strings.NewReader("from runner"), Stdout: &stdout, Stderr: &stderr}
-	if err := r.Run(context.Background(), sh("cat; echo err >&2")); err != nil {
+	if err := r.Run(t.Context(), sh("cat; echo err >&2")); err != nil {
 		t.Fatal(err)
 	}
 	if stdout.String() != "from runner" || stderr.String() != "err\n" {
@@ -69,7 +69,7 @@ func TestCommandStdinOverridesTheRunner(t *testing.T) {
 	r := Runner{Stdin: strings.NewReader("from runner"), Stdout: &stdout}
 	c := sh("cat")
 	c.Stdin = strings.NewReader("from command")
-	if err := r.Run(context.Background(), c); err != nil {
+	if err := r.Run(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}
 	if stdout.String() != "from command" {
@@ -85,7 +85,7 @@ func TestDirEnvAndUnset(t *testing.T) {
 	c.Dir = dir
 	c.Env = []string{"PROC_TEST_ADDED=added"}
 	c.Unset = []string{"PROC_TEST_REMOVED"}
-	out, err := Runner{}.Output(context.Background(), c)
+	out, err := Runner{}.Output(t.Context(), c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestDirEnvAndUnset(t *testing.T) {
 func TestTrace(t *testing.T) {
 	var trace bytes.Buffer
 	c := Command{Name: "true", Args: []string{"plain", "two words", "", "it's"}, Dir: "/", Env: []string{"KEY=a value"}}
-	if err := (Runner{Trace: &trace}).Run(context.Background(), c); err != nil {
+	if err := (Runner{Trace: &trace}).Run(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}
 	want := `+ KEY='a value' true plain 'two words' '' 'it'\''s'  # in /` + "\n"
@@ -113,7 +113,7 @@ func TestTrace(t *testing.T) {
 }
 
 func TestCancellationStopsTheProgram(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(100*time.Millisecond, cancel)
 	start := time.Now()
 	err := Runner{}.Run(ctx, Command{Name: "sleep", Args: []string{"30"}})
@@ -121,8 +121,8 @@ func TestCancellationStopsTheProgram(t *testing.T) {
 		t.Fatal("Run returned nil for a cancelled program")
 	}
 	// The program ends by the interrupt signal, so there is no exit code.
-	var procErr *Error
-	if !errors.As(err, &procErr) || procErr.ExitCode != -1 {
+	procErr, ok := errors.AsType[*Error](err)
+	if !ok || procErr.ExitCode != -1 {
 		t.Errorf("error = %v, want *Error with ExitCode -1", err)
 	}
 	if elapsed := time.Since(start); elapsed > 5*time.Second {
