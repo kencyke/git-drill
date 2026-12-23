@@ -50,9 +50,12 @@ snapshot:
 snapshot-test:
 	scripts/test-install.sh dist
 
-# Publishes a GitHub release for the tag that is checked out. For
-# .github/workflows/release.yml, which provides GITHUB_TOKEN.
+# Creates a draft GitHub release for the tag that is checked out, with the
+# archives. Only .github/workflows/release.yml runs this: it attests the
+# archives and then publishes the draft, and a release made anywhere else
+# would have no attestation.
 release:
+	@test "$$GITHUB_ACTIONS" = true || { echo "make release is for .github/workflows/release.yml: push a tag to release" >&2; exit 1; }
 	$(GORELEASER) release --clean
 
 clean:

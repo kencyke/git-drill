@@ -46,3 +46,9 @@ checksum:
 
 release:
   prerelease: auto
+  # goreleaser leaves the release a draft. The release workflow publishes it,
+  # after it has attested the archives, so that no published release is
+  # without an attestation.
+  draft: true
+  # A draft left behind by a run that failed is replaced when the run is repeated.
+  replace_existing_draft: true

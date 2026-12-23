@@ -84,7 +84,9 @@ Command and flag definitions must be the same on every operating system: the man
 
 ### Releasing
 
-Pushing a tag that starts with `v` runs `.github/workflows/release.yml`, which builds the archives with goreleaser and publishes a GitHub release. A tag with a pre-release part, such as `v1.2.3-rc.1`, is published as a pre-release.
+Pushing a tag that starts with `v` runs `.github/workflows/release.yml`. It builds the archives with goreleaser into a draft GitHub release, attests which commit each archive was built from, and then publishes the release. A tag with a pre-release part, such as `v1.2.3-rc.1`, is published as a pre-release.
+
+The release stays a draft until the attestation exists. If the workflow fails, run it again: the draft is replaced. [SECURITY.md](SECURITY.md#checking-a-download) says how to check a download against the attestation.
 
 ## Contributing
 
