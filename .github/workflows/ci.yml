@@ -56,7 +56,9 @@ jobs:
       - name: go.mod and go.sum are tidy
         run: go mod tidy -diff
       - name: shellcheck
-        run: shellcheck --shell=bash internal/completion/git-bridge.bash
+        run: |
+          shellcheck scripts/*.sh
+          shellcheck --shell=bash internal/completion/git-bridge.bash
 
   vuln:
     runs-on: ubuntu-latest
@@ -67,3 +69,29 @@ jobs:
           go-version-input: ${{ env.GO_VERSION }}
           check-latest: true
           go-package: ./...
+
+  # Builds the release archives the way a release does, without publishing,
+  # so that a broken release configuration shows up before a tag is pushed.
+  snapshot:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          # Keep in step with GORELEASER_VERSION in the Makefile.
+          version: v2.20.7
+          install-only: true
+      - run: make snapshot GORELEASER=goreleaser
+      # Installs from the archive for this runner with scripts/install.sh and
+      # checks that "git drill --help" shows the installed manual page.
+      - run: make snapshot-test

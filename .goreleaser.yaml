@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+project_name: git-drill
+
+before:
+  hooks:
+    # The manual page and the completion scripts, printed by a binary built
+    # from this commit and stamped with the version being released.
+    - make assets VERSION=v{{ .Version }}
+
+builds:
+  - main: .
+    binary: git-drill
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/kencyke/git-drill/internal/buildinfo.version=v{{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats:
+      - tar.gz
+    # No version in the name: scripts/install.sh downloads the latest release
+    # from the fixed URL .../releases/latest/download/<name>.
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - src: build/man/man1/git-drill.1
+        dst: man/man1
+        strip_parent: true
+      - src: build/completions/*
+        dst: completions
+        strip_parent: true
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  prerelease: auto
