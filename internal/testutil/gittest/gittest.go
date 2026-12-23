@@ -40,26 +40,27 @@ func Env(home string) []string {
 	}
 }
 
-// inheritedRepoVars point git at one particular repository. They are set when
-// the tests themselves are started by git, for example from a pre-commit hook.
-var inheritedRepoVars = []string{
-	"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
-	"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX",
-}
-
 // Isolate applies Env to the test process until the test ends. Tests that call
 // it cannot run in parallel, as with any use of t.Setenv.
 func Isolate(t testing.TB) {
 	t.Helper()
-	for _, name := range inheritedRepoVars {
-		if _, set := os.LookupEnv(name); set {
-			t.Setenv(name, "") // registers the restore of the original value
-			if err := os.Unsetenv(name); err != nil {
-				t.Fatal(err)
-			}
+	// Variables that point git at one repository or carry "git -c" settings are
+	// set when the tests themselves are started by git, for example from a
+	// pre-commit hook. git is asked for their names in the isolated
+	// environment, so that the question itself reads no configuration of the
+	// machine.
+	env := Env(t.TempDir())
+	inherited, err := git.New(proc.Runner{}).WithEnv(env...).Output(t.Context(), "rev-parse", "--local-env-vars")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name := range strings.FieldsSeq(inherited) {
+		t.Setenv(name, "") // registers the restore of the original value
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
 		}
 	}
-	for _, entry := range Env(t.TempDir()) {
+	for _, entry := range env {
 		name, value, _ := strings.Cut(entry, "=")
 		t.Setenv(name, value)
 	}
