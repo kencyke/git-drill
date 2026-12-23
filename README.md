@@ -76,7 +76,7 @@ golangci-lint enforces two import rules: only `internal/proc` imports `os/exec`,
 
 1. Put what the command does in its own package under `internal/`. It takes a `git.Git` and plain values, not the command-line library's types.
 2. Add `internal/cli/cmd_<name>.go` with the command definition, and list it in `New` in `internal/cli/root.go`. Its action gets the `git.Git` from `gitFrom(ctx)`, which is what makes `--verbose` apply.
-3. Write `Usage`, `ArgsUsage` and `Description` in the definition. `-h` and the manual page are both generated from them.
+3. Write `Usage`, `ArgsUsage` and `Description` in the definition. `-h` and the manual page are both generated from them. A command without `ArgsUsage` rejects arguments.
 4. Run `go test ./internal/cli -update` and review the diff of `internal/cli/testdata/git-drill.1`, the manual page as users get it.
 5. Add a scenario in `testdata/script`.
 

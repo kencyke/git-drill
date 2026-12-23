@@ -19,9 +19,6 @@ func manCommand() *cli.Command {
     mkdir -p ~/.local/share/man/man1
     git drill man > ~/.local/share/man/man1/git-drill.1`,
 		Action: func(_ context.Context, cmd *cli.Command) error {
-			if err := noArguments(cmd); err != nil {
-				return err
-			}
 			_, err := cmd.Root().Writer.Write(manpage.Render(cmd.Root()))
 			return err
 		},

@@ -38,26 +38,13 @@ fish:
 	cmd.Commands = slices.DeleteFunc(cmd.Commands, func(shell *cli.Command) bool {
 		return shell.Name == "pwsh"
 	})
-	cmd.Action = func(_ context.Context, cmd *cli.Command) error {
-		if name := cmd.Args().First(); name != "" {
-			return unknownCommand(cmd, name)
-		}
-		return cli.ShowSubcommandHelp(cmd)
-	}
 	for _, shell := range cmd.Commands {
 		shell.Usage = "print the completion script for " + shell.Name
-		print := shell.Action
 		switch shell.Name {
 		case "bash":
-			print = printScript(completion.Bash)
+			shell.Action = printScript(completion.Bash)
 		case "zsh":
-			print = printScript(completion.Zsh)
-		}
-		shell.Action = func(ctx context.Context, cmd *cli.Command) error {
-			if err := noArguments(cmd); err != nil {
-				return err
-			}
-			return print(ctx, cmd)
+			shell.Action = printScript(completion.Zsh)
 		}
 	}
 }

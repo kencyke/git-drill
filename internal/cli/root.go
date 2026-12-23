@@ -6,7 +6,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -67,6 +66,7 @@ func New(o Options) *cli.Command {
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: flagVerbose, Usage: "print each git command before it runs"},
 		},
+		ArgValidator: validateArguments,
 		// Errors are printed and turned into an exit code in one place, report.
 		ExitErrHandler: func(context.Context, *cli.Command, error) {},
 		OnUsageError: func(_ context.Context, cmd *cli.Command, err error, _ bool) error {
@@ -78,12 +78,6 @@ func New(o Options) *cli.Command {
 				runner.Trace = o.Stderr
 			}
 			return context.WithValue(ctx, gitKey{}, git.New(runner)), nil
-		},
-		Action: func(_ context.Context, cmd *cli.Command) error {
-			if name := cmd.Args().First(); name != "" {
-				return unknownCommand(cmd, name)
-			}
-			return cli.ShowRootCommandHelp(cmd)
 		},
 	}
 }
@@ -100,10 +94,4 @@ func gitFrom(ctx context.Context) git.Git {
 		panic("cli: gitFrom called outside a command action")
 	}
 	return g
-}
-
-// unknownCommand does not guess what the user meant: the library's suggestion
-// is the closest name however far off, such as "completion" for "nope".
-func unknownCommand(cmd *cli.Command, name string) error {
-	return newUsageError(cmd, fmt.Errorf("'%s' is not a %s command", name, cmd.FullName()))
 }
