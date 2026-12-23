@@ -1,0 +1,59 @@
+# Drives bash's programmable completion the way pressing TAB does: bash calls
+# the function registered for the first word of the command line.
+[!exec:bash] skip 'bash is not installed'
+[!git-bash-completion] skip 'bash-completion and git''s completion for it are not installed'
+
+# The script sourced in the shell, as from a .bashrc.
+exec git drill completion bash
+cp stdout git-drill.bash
+exec bash --norc --noprofile sourced.bash
+cmp stdout want.txt
+
+# The script installed as a file. Nothing sources it: bash-completion loads
+# "git-drill" for the binary, and git's completion loads it for "git drill".
+mkdir data/bash-completion/completions
+cp git-drill.bash data/bash-completion/completions/git-drill
+env XDG_DATA_HOME=$WORK/data
+exec bash --norc --noprofile installed.bash
+cmp stdout want-installed.txt
+
+-- try.bash --
+# try <word>...: completes the last word and prints the candidates.
+try() {
+  COMP_WORDS=("$@")
+  COMP_CWORD=$(( $# - 1 ))
+  COMP_LINE="$*"
+  COMP_POINT=${#COMP_LINE}
+  COMP_TYPE=9
+  COMPREPLY=()
+  local spec fn
+  spec=$(complete -p "$1" 2>/dev/null) || { _completion_loader "$1"; spec=$(complete -p "$1"); }
+  fn=$(sed -n 's/.* -F \([^ ]*\) .*/\1/p' <<<"$spec")
+  "$fn" "$1" "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD-1]}"
+  echo "$*<TAB> -> ${COMPREPLY[*]}"
+}
+-- sourced.bash --
+source "$GIT_BASH_COMPLETION"
+source git-drill.bash
+source try.bash
+try git-drill ''
+try git drill ''
+try git drill comp
+try git drill completion ''
+try git drill man --
+try git -C / drill ''
+-- installed.bash --
+source "$BASH_COMPLETION"
+source try.bash
+try git drill ''
+try git-drill ''
+-- want.txt --
+git-drill <TAB> -> man help completion
+git drill <TAB> -> man help completion
+git drill comp<TAB> -> completion
+git drill completion <TAB> -> bash zsh fish help
+git drill man --<TAB> -> --help --verbose
+git -C / drill <TAB> -> man help completion
+-- want-installed.txt --
+git drill <TAB> -> man help completion
+git-drill <TAB> -> man help completion

@@ -1,0 +1,36 @@
+# Calls the completion function with the words zsh would give it. zsh's own
+# completion system needs a terminal, so its three entry points are replaced
+# by functions that print what they were asked to offer.
+[!exec:zsh] skip 'zsh is not installed'
+
+exec git drill completion zsh
+cp stdout _git-drill
+exec zsh -f complete.zsh
+cmp stdout want.txt
+
+-- complete.zsh --
+compdef() { print -r -- "compdef $*" }
+_describe() { print -r -- "${(P)2}" }
+_files() { print -r -- "(files)" }
+source ./_git-drill
+
+typeset -a words
+integer CURRENT
+try() {
+  words=("$@")
+  CURRENT=$#
+  print -rn -- "$*<TAB> -> "
+  _git-drill
+}
+# Completing "git-drill ...": the words start with the binary.
+try git-drill ''
+# Completing "git drill ...": zsh's git completion passes the words from "drill" on.
+try drill ''
+try drill completion ''
+try drill man --
+-- want.txt --
+compdef _git-drill git-drill
+git-drill <TAB> -> man:print the manual page help:Shows a list of commands or help for one command completion:print a shell completion script
+drill <TAB> -> man:print the manual page help:Shows a list of commands or help for one command completion:print a shell completion script
+drill completion <TAB> -> bash:print the completion script for bash zsh:print the completion script for zsh fish:print the completion script for fish help:Shows a list of commands or help for one command
+drill man --<TAB> -> --help:show help --verbose:print each git command before it runs
