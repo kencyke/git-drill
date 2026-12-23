@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/rogpeppe/go-internal/testscript"
@@ -33,12 +32,15 @@ func TestScript(t *testing.T) {
 			if err := os.Mkdir(home, 0o750); err != nil {
 				return err
 			}
-			for _, entry := range gittest.Env(home) {
-				name, value, _ := strings.Cut(entry, "=")
-				env.Setenv(name, value)
-			}
+			env.Vars = append(env.Vars, gittest.Env(home)...)
 			env.Setenv("BASH_COMPLETION", bashCompletion)
 			env.Setenv("GIT_BASH_COMPLETION", gitBashCompletion)
+			// Under -race a program sleeps for a second when it exits, and the
+			// scripts run git-drill many times. testscript passes on a GORACE
+			// set by the user, which takes precedence.
+			if env.Getenv("GORACE") == "" {
+				env.Setenv("GORACE", "atexit_sleep_ms=0")
+			}
 			return nil
 		},
 		Condition: func(condition string) (bool, error) {
