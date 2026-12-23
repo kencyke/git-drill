@@ -1,21 +1,11 @@
 #!/bin/sh
-# Checks what "make snapshot" built: the contents of the archive for this
-# machine, and that scripts/install.sh installs a working git-drill from it.
+# Checks what "make snapshot" built: the contents of the archives, and that
+# scripts/install.sh installs a working git-drill from the one for this machine.
 #
 # Usage: scripts/test-install.sh [<directory with the archives>]   (default: dist)
 set -eu
 
 dist="$(cd "${1:-dist}" && pwd)"
-
-case "$(uname -s)" in
-    Linux) os=linux ;;
-    Darwin) os=darwin ;;
-    *) echo "unsupported operating system" >&2; exit 1 ;;
-esac
-case "$(uname -m)" in
-    x86_64 | amd64) arch=amd64 ;;
-    *) arch=arm64 ;;
-esac
 
 work="$(mktemp -d)"
 # $work is expanded when the trap runs: its value is never read as shell code.
@@ -31,8 +21,11 @@ completions/git-drill.zsh
 git-drill
 man/man1/git-drill.1
 LIST
-tar -tzf "${dist}/git-drill_${os}_${arch}.tar.gz" | grep -v '/$' | sort >"${work}/got"
-diff "${work}/want" "${work}/got"
+for archive in "${dist}"/git-drill_*.tar.gz; do
+    echo "${archive##*/}"
+    tar -tzf "${archive}" | grep -v '/$' | sort >"${work}/got"
+    diff "${work}/want" "${work}/got"
+done
 
 echo "== install.sh"
 prefix="${work}/prefix"
