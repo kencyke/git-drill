@@ -1,9 +1,11 @@
 # golangci-lint comes from the devcontainer; its version is set in
 # .devcontainer/devcontainer.json and, for CI, in .github/workflows/ci.yml.
 GOVULNCHECK_VERSION := v1.11.0
-# Keep in step with the goreleaser version in .github/workflows/*.yml.
+# Keep in step with the goreleaser version in .github/workflows/ci.yml.
 GORELEASER_VERSION := v2.20.7
-# CI installs a goreleaser binary and passes GORELEASER=goreleaser.
+# The default builds goreleaser from source, which Go checks against the public
+# checksum database; the release workflow relies on that. The snapshot job in CI
+# installs a goreleaser binary instead and passes GORELEASER=goreleaser.
 GORELEASER ?= go run github.com/goreleaser/goreleaser/v2@$(GORELEASER_VERSION)
 
 # VERSION stamps the binary, e.g. `make build VERSION=v1.2.3`. Without it the
@@ -11,7 +13,7 @@ GORELEASER ?= go run github.com/goreleaser/goreleaser/v2@$(GORELEASER_VERSION)
 VERSION ?=
 LDFLAGS := $(if $(VERSION),-ldflags "-X github.com/kencyke/git-drill/internal/buildinfo.version=$(VERSION)")
 
-.PHONY: build test lint fmt vuln check assets snapshot snapshot-test clean
+.PHONY: build test lint fmt vuln check assets snapshot snapshot-test release clean
 
 build:
 	go build $(LDFLAGS) -o build/bin/git-drill .
@@ -47,6 +49,11 @@ snapshot:
 # Checks the archive from `make snapshot` and installs from it with scripts/install.sh.
 snapshot-test:
 	scripts/test-install.sh dist
+
+# Publishes a GitHub release for the tag that is checked out. For
+# .github/workflows/release.yml, which provides GITHUB_TOKEN.
+release:
+	$(GORELEASER) release --clean
 
 clean:
 	rm -rf build dist
