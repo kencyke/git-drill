@@ -163,13 +163,7 @@ func placeholderAndUsage(doc cli.DocGenerationFlag) (placeholder, usage string) 
 	if !doc.TakesValue() {
 		return "", usage
 	}
-	if placeholder == "" {
-		placeholder = doc.TypeName()
-	}
-	if placeholder == "" {
-		placeholder = "value"
-	}
-	return placeholder, usage
+	return cmp.Or(placeholder, doc.TypeName(), "value"), usage
 }
 
 // flagNames renders "-f, --force" or "--base=<commit>", short names first as
@@ -200,10 +194,7 @@ func defaultText(f cli.Flag, doc cli.DocGenerationFlag) string {
 	if !doc.IsDefaultVisible() || !doc.TakesValue() {
 		return ""
 	}
-	value := doc.GetDefaultText()
-	if value == "" {
-		value = doc.GetValue()
-	}
+	value := cmp.Or(doc.GetDefaultText(), doc.GetValue())
 	if value == "" {
 		return ""
 	}
