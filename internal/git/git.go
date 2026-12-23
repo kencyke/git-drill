@@ -56,12 +56,11 @@ func (g Git) InOtherRepo(ctx context.Context, dir string) (Git, error) {
 	}
 	g.dir = dir
 	g.unset = slices.Clip(g.unset)
-	for name := range strings.Lines(out) {
-		name = strings.TrimSpace(name)
+	for name := range strings.FieldsSeq(out) {
 		// Configuration given on the command line ("git -c key=value drill")
 		// is the user's and still applies. git makes the same exception when
 		// it runs a command in a submodule.
-		if name == "" || name == "GIT_CONFIG_PARAMETERS" || name == "GIT_CONFIG_COUNT" {
+		if name == "GIT_CONFIG_PARAMETERS" || name == "GIT_CONFIG_COUNT" {
 			continue
 		}
 		g.unset = append(g.unset, name)

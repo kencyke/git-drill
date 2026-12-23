@@ -5,6 +5,7 @@ package proc
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -94,10 +95,7 @@ func (r Runner) Output(ctx context.Context, c Command) ([]byte, error) {
 // output as it is produced and can answer its prompts.
 func (r Runner) Run(ctx context.Context, c Command) error {
 	cmd := r.prepare(ctx, c)
-	cmd.Stdin = c.Stdin
-	if cmd.Stdin == nil {
-		cmd.Stdin = r.Stdin
-	}
+	cmd.Stdin = cmp.Or(c.Stdin, r.Stdin)
 	cmd.Stdout = r.Stdout
 	cmd.Stderr = r.Stderr
 	if err := cmd.Run(); err != nil {
@@ -125,11 +123,8 @@ func (r Runner) prepare(ctx context.Context, c Command) *exec.Cmd {
 }
 
 func newError(c Command, cmd *exec.Cmd, err error, stderr string) *Error {
-	code := -1
-	if cmd.ProcessState != nil {
-		code = cmd.ProcessState.ExitCode()
-	}
-	return &Error{Name: c.Name, Args: c.Args, Dir: c.Dir, ExitCode: code, Stderr: stderr, Err: err}
+	// ProcessState is nil if the program did not start; ExitCode is then -1.
+	return &Error{Name: c.Name, Args: c.Args, Dir: c.Dir, ExitCode: cmd.ProcessState.ExitCode(), Stderr: stderr, Err: err}
 }
 
 // environment returns base without the variables named in unset, followed by add.
