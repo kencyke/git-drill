@@ -1,0 +1,62 @@
+.TH "GIT\-SAMPLE" "1" "" "git\-sample v1.2.3" "git\-sample Manual"
+.SH "NAME"
+git\-sample \- sample commands
+.SH "SYNOPSIS"
+.nf
+\fBgit sample\fR [<options>] <command> [<args>]
+\fBgit sample new\fR [<options>] <name> [<branch>]
+\fBgit sample remote\fR add|prune
+\fBgit sample man\fR
+.fi
+.SH "DESCRIPTION"
+First paragraph, which mentions the \-\-verbose option and a back\eslash.
+.PP
+\&.A line that starts with a dot, and
+\&'one that starts with an apostrophe.
+.PP
+.RS "4"
+.nf
+git sample new \-\-base=main topic
+git sample "quoted"
+.fi
+.RE
+.PP
+Last paragraph.
+.SH "OPTIONS"
+.TP
+\fB\-\-verbose\fR
+Print each git command before it runs.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Show help.
+.TP
+\fB\-v\fR, \fB\-\-version\fR
+Print the version.
+.SH "COMMANDS"
+.SS "new <name> [<branch>]"
+Create a thing.
+.PP
+Aliases: n
+.PP
+Creates .worktrees/<name>.
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+Discard uncommitted changes.
+.TP
+\fB\-b\fR \fI<commit>\fR, \fB\-\-base\fR=\fI<commit>\fR
+Start from commit. Defaults to "HEAD".
+.TP
+\fB\-\-depth\fR=\fI<int>\fR
+How deep to go. Defaults to 0.
+.TP
+\fB\-\-token\fR=\fI<string>\fR
+Token to use.
+.SS "remote"
+Work with remotes.
+.SS "remote add <url>"
+Add a remote.
+.SS "remote prune"
+Remove stale remotes.
+.SS "man"
+.SH "SEE ALSO"
+\fBgit\fR(1)

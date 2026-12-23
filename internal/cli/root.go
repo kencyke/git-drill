@@ -52,7 +52,13 @@ func New(o Options) *cli.Command {
 		Name:      rootName,
 		Usage:     "extra git commands",
 		UsageText: "git drill [global options] <command> [command options] [arguments]",
-		Version:   o.Version,
+		Description: `Run a command as "git drill <command>".
+
+"git drill -h" prints a summary of the commands and "git drill <command> -h" the options of one command. "git drill --help" opens the manual page.`,
+		Version: o.Version,
+		Commands: []*cli.Command{
+			manCommand(),
+		},
 		Reader:    o.Stdin,
 		Writer:    o.Stdout,
 		ErrWriter: o.Stderr,
