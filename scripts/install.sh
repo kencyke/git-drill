@@ -2,7 +2,7 @@
 # Installs git-drill from a GitHub release: the binary, the manual page and the
 # shell completions, all under one prefix.
 #
-#   curl -fsSL https://raw.githubusercontent.com/kencyke/git-drill/main/scripts/install.sh | sh
+#   curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/kencyke/git-drill/main/scripts/install.sh | sh
 #
 # Environment:
 #   GIT_DRILL_VERSION   release to install, such as v1.2.3. Default: the latest release.
@@ -34,6 +34,19 @@ sha256() {
     fi
 }
 
+# Downloads the URL $1 to the file $2.
+download() {
+    if [ -n "${GIT_DRILL_BASE_URL:-}" ]; then
+        # The caller chose the URL, which may be a file:// one.
+        curl -fsSL -o "$2" "$1"
+    else
+        # The checksum is downloaded from the same place as the archive, so
+        # HTTPS is all that vouches for either: refuse any other protocol,
+        # also when a redirect asks for it.
+        curl --proto '=https' --tlsv1.2 -fsSL -o "$2" "$1"
+    fi
+}
+
 main() {
     prefix="${GIT_DRILL_PREFIX:-$HOME/.local}"
 
@@ -61,13 +74,13 @@ main() {
     command -v tar >/dev/null 2>&1 || fail "tar is not installed"
 
     work="$(mktemp -d)"
-    # shellcheck disable=SC2064  # expand $work now: it is the directory to remove
-    trap "rm -rf '$work'" EXIT
+    # $work is expanded when the trap runs: its value is never read as shell code.
+    trap 'rm -rf "$work"' EXIT
 
     echo "Downloading ${base}/${archive}"
-    curl -fsSL -o "${work}/${archive}" "${base}/${archive}" \
+    download "${base}/${archive}" "${work}/${archive}" \
         || fail "download failed: ${base}/${archive}"
-    curl -fsSL -o "${work}/checksums.txt" "${base}/checksums.txt" \
+    download "${base}/checksums.txt" "${work}/checksums.txt" \
         || fail "download failed: ${base}/checksums.txt"
 
     expected="$(awk -v name="${archive}" '$2 == name { print $1 }' "${work}/checksums.txt")"

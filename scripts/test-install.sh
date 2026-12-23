@@ -18,8 +18,8 @@ case "$(uname -m)" in
 esac
 
 work="$(mktemp -d)"
-# shellcheck disable=SC2064  # expand $work now: it is the directory to remove
-trap "rm -rf '$work'" EXIT
+# $work is expanded when the trap runs: its value is never read as shell code.
+trap 'rm -rf "$work"' EXIT
 
 echo "== archive contents"
 cat >"${work}/want" <<'LIST'

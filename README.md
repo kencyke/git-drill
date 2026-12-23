@@ -5,7 +5,7 @@ Extra git commands in a single binary. Once `git-drill` is on `PATH`, git runs i
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kencyke/git-drill/main/scripts/install.sh | sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/kencyke/git-drill/main/scripts/install.sh | sh
 ```
 
 This installs the binary, the manual page and the shell completions under `~/.local`, for Linux and macOS on amd64 and arm64. The download is checked against the release's `checksums.txt`.
