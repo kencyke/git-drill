@@ -15,8 +15,15 @@ import (
 // run executes the command line in-process and returns what a caller of the binary would see.
 func run(t *testing.T, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
+	return runWith(t, nil, args...)
+}
+
+// runWith is run for a command line that also has the extra commands.
+func runWith(t *testing.T, extra []*cli.Command, args ...string) (stdout, stderr string, code int) {
+	t.Helper()
 	var out, errOut bytes.Buffer
 	root := New(Options{Version: "v0.0.0-test", Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut})
+	root.Commands = append(root.Commands, extra...)
 	err := root.Run(t.Context(), append([]string{rootName}, args...))
 	code = report(err, &errOut)
 	return out.String(), errOut.String(), code
@@ -63,9 +70,7 @@ func TestExitCodes(t *testing.T) {
 // Git every command action receives.
 func runWithProbe(t *testing.T, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
-	var out, errOut bytes.Buffer
-	root := New(Options{Version: "v0.0.0-test", Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut})
-	root.Commands = append(root.Commands, &cli.Command{
+	probe := &cli.Command{
 		Name: "probe",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			top, err := gitFrom(ctx).Output(ctx, "rev-parse", "--show-toplevel")
@@ -75,10 +80,8 @@ func runWithProbe(t *testing.T, args ...string) (stdout, stderr string, code int
 			_, err = fmt.Fprintln(cmd.Root().Writer, top)
 			return err
 		},
-	})
-	err := root.Run(t.Context(), append([]string{rootName}, args...))
-	code = report(err, &errOut)
-	return out.String(), errOut.String(), code
+	}
+	return runWith(t, []*cli.Command{probe}, args...)
 }
 
 func TestCommandsRunGitInTheCurrentRepository(t *testing.T) {
