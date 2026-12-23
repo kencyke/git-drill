@@ -4,8 +4,20 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A version is taken up a week after it is published, so that a hijacked
+    # release has time to be noticed and withdrawn.
+    cooldown:
+      default-days: 7
+    groups:
+      go-modules:
+        patterns: ["*"]
   # Actions are pinned to commits in the workflows; this keeps the pins current.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

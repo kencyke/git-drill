@@ -85,3 +85,11 @@ Command and flag definitions must be the same on every operating system: the man
 ### Releasing
 
 Pushing a tag that starts with `v` runs `.github/workflows/release.yml`, which builds the archives with goreleaser and publishes a GitHub release. A tag with a pre-release part, such as `v1.2.3-rc.1`, is published as a pre-release.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
