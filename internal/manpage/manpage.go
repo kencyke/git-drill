@@ -14,7 +14,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// helpName is the name of the command and the flag that the command-line library adds to every command.
+// helpName is the name of the flag that the command-line library adds to every command.
 const helpName = "help"
 
 // Render returns the manual page in roff, using the man macros.
@@ -25,7 +25,7 @@ const helpName = "help"
 //
 // The page has no date, so the same version always renders the same bytes.
 func Render(root *cli.Command) []byte {
-	p := &page{name: root.Name, invocation: gitInvocation(root.Name)}
+	p := &page{invocation: strings.Replace(root.Name, "-", " ", 1)}
 	p.macro("TH", strings.ToUpper(root.Name), "1", "", root.Name+" "+root.Version, root.Name+" Manual")
 
 	p.macro("SH", "NAME")
@@ -34,7 +34,7 @@ func Render(root *cli.Command) []byte {
 	p.macro("SH", "SYNOPSIS")
 	p.raw(".nf")
 	p.raw(bold(p.invocation) + ` [<options>] <command> [<args>]`)
-	for _, sub := range subcommands(root) {
+	for _, sub := range root.VisibleCommands() {
 		p.synopsis(sub)
 	}
 	p.raw(".fi")
@@ -48,7 +48,7 @@ func Render(root *cli.Command) []byte {
 	p.flags(root.VisibleFlags())
 
 	p.macro("SH", "COMMANDS")
-	for _, sub := range subcommands(root) {
+	for _, sub := range root.VisibleCommands() {
 		p.command(sub)
 	}
 
@@ -59,40 +59,21 @@ func Render(root *cli.Command) []byte {
 
 type page struct {
 	b strings.Builder
-	// name is the program name, "git-drill".
-	name string
-	// invocation is how users type it, "git drill".
+	// invocation is how users type the program name "git-drill": "git drill".
 	invocation string
 }
 
-// gitInvocation turns the name of a git extension, "git-drill", into the
-// command line that runs it, "git drill".
-func gitInvocation(name string) string {
-	if rest, ok := strings.CutPrefix(name, "git-"); ok {
-		return "git " + rest
-	}
-	return name
-}
-
-// subcommands returns the commands of cmd that belong in the manual: not the
-// hidden ones, and not the help command the library adds to every level.
-func subcommands(cmd *cli.Command) []*cli.Command {
-	return slices.DeleteFunc(cmd.VisibleCommands(), func(c *cli.Command) bool {
-		return c.Name == helpName
-	})
-}
-
 // path is the command line of cmd without the program name: "completion bash".
-func (p *page) path(cmd *cli.Command) string {
-	return strings.TrimPrefix(strings.TrimPrefix(cmd.FullName(), p.name), " ")
+func path(cmd *cli.Command) string {
+	return strings.Join(cmd.Path()[1:], " ")
 }
 
 func (p *page) synopsis(cmd *cli.Command) {
-	line := bold(p.invocation + " " + p.path(cmd))
+	line := bold(p.invocation + " " + path(cmd))
 	if len(ownFlags(cmd)) > 0 {
 		line += ` [<options>]`
 	}
-	subs := subcommands(cmd)
+	subs := cmd.VisibleCommands()
 	switch {
 	case cmd.ArgsUsage != "":
 		line += " " + escape(cmd.ArgsUsage)
@@ -107,7 +88,7 @@ func (p *page) synopsis(cmd *cli.Command) {
 }
 
 func (p *page) command(cmd *cli.Command) {
-	heading := p.path(cmd)
+	heading := path(cmd)
 	if cmd.ArgsUsage != "" {
 		heading += " " + cmd.ArgsUsage
 	}
@@ -124,7 +105,7 @@ func (p *page) command(cmd *cli.Command) {
 		p.paragraphs(cmd.Description)
 	}
 	p.flags(ownFlags(cmd))
-	for _, sub := range subcommands(cmd) {
+	for _, sub := range cmd.VisibleCommands() {
 		p.command(sub)
 	}
 }
@@ -173,15 +154,13 @@ func flagNames(names []string, placeholder string) string {
 	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(len(a), len(b)) })
 	rendered := make([]string, len(names))
 	for i, name := range names {
-		switch {
-		case len(name) == 1 && placeholder != "":
-			rendered[i] = bold("-"+name) + " " + italic("<"+placeholder+">")
-		case len(name) == 1:
-			rendered[i] = bold("-" + name)
-		case placeholder != "":
-			rendered[i] = bold("--"+name) + "=" + italic("<"+placeholder+">")
-		default:
-			rendered[i] = bold("--" + name)
+		dash, separator := "--", "="
+		if len(name) == 1 {
+			dash, separator = "-", " "
+		}
+		rendered[i] = bold(dash + name)
+		if placeholder != "" {
+			rendered[i] += separator + italic("<"+placeholder+">")
 		}
 	}
 	return strings.Join(rendered, ", ")
