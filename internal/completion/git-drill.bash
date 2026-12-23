@@ -9,7 +9,7 @@
 # sets COMPREPLY to what git-drill offers after the given words.
 __git_drill_complete() {
   local cur="${!#}"
-  local -a request=() tokens=() descriptions=()
+  local -a request=() descriptions=()
   local word target="" line token description rest i width=0
 
   COMPREPLY=()
@@ -59,7 +59,7 @@ __git_drill_complete() {
     if [[ -z "${token}" || "${token}" != "${cur}"* ]]; then
       continue
     fi
-    tokens+=("${token}")
+    COMPREPLY+=("${token}")
     descriptions+=("${description}")
     if (( ${#token} > width )); then
       width=${#token}
@@ -69,16 +69,13 @@ __git_drill_complete() {
   # COMP_TYPE 63 ("?"): bash is listing the candidates rather than inserting
   # one, so the descriptions can be shown next to them.
   if [[ "${COMP_TYPE:-}" == 63 ]]; then
-    for i in "${!tokens[@]}"; do
+    for i in "${!COMPREPLY[@]}"; do
       if [[ -n "${descriptions[i]}" ]]; then
-        printf -v line '%-*s  -- %s' "${width}" "${tokens[i]}" "${descriptions[i]}"
-        COMPREPLY+=("${line}")
-      else
-        COMPREPLY+=("${tokens[i]}")
+        # bash before 4.1, such as the one of macOS, cannot printf -v into an array element.
+        printf -v line '%-*s  -- %s' "${width}" "${COMPREPLY[i]}" "${descriptions[i]}"
+        COMPREPLY[i]="${line}"
       fi
     done
-  else
-    COMPREPLY=("${tokens[@]}")
   fi
 }
 
