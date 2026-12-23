@@ -43,6 +43,11 @@ jobs:
       - run: make release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The tag that started this run. Left to itself, goreleaser takes
+          # the first of the commit's tags in descending version order, and
+          # git puts v1.2.3-rc.1 before v1.2.3: a release tagged on the commit
+          # of its release candidate would be built as the candidate.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
       # Records in a signed attestation, for every archive in checksums.txt,
       # that this workflow run built it from this commit. SECURITY.md says how
       # to check an archive against it.
