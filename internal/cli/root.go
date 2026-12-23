@@ -15,6 +15,8 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/kencyke/git-drill/internal/buildinfo"
+	"github.com/kencyke/git-drill/internal/git"
+	"github.com/kencyke/git-drill/internal/proc"
 )
 
 const rootName = "git-drill"
@@ -32,7 +34,13 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	root := New(Options{Version: buildinfo.Version(), Stdin: stdin, Stdout: stdout, Stderr: stderr})
-	return report(root.Run(ctx, args), stderr)
+	err := root.Run(ctx, args)
+	if ctx.Err() != nil {
+		// The user interrupted the command; whatever error that produced on
+		// the way out is not worth reading.
+		return exitInterrupted
+	}
+	return report(err, stderr)
 }
 
 // New builds the command tree.
@@ -49,10 +57,20 @@ func New(o Options) *cli.Command {
 		Writer:    o.Stdout,
 		ErrWriter: o.Stderr,
 		Suggest:   true,
+		Flags: []cli.Flag{
+			&cli.BoolFlag{Name: flagVerbose, Usage: "print each git command before it runs"},
+		},
 		// Errors are printed and turned into an exit code in one place, report.
 		ExitErrHandler: func(context.Context, *cli.Command, error) {},
 		OnUsageError: func(_ context.Context, cmd *cli.Command, err error, _ bool) error {
 			return newUsageError(cmd, err)
+		},
+		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+			runner := proc.Runner{Stdin: o.Stdin, Stdout: o.Stdout, Stderr: o.Stderr}
+			if cmd.Bool(flagVerbose) {
+				runner.Trace = o.Stderr
+			}
+			return context.WithValue(ctx, gitKey{}, git.New(runner)), nil
 		},
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if name := cmd.Args().First(); name != "" {
@@ -61,6 +79,20 @@ func New(o Options) *cli.Command {
 			return cli.ShowRootCommandHelp(cmd)
 		},
 	}
+}
+
+const flagVerbose = "verbose"
+
+type gitKey struct{}
+
+// gitFrom returns the Git for the repository the user ran the command in.
+// Every command action gets its Git here, so that --verbose applies to all of them.
+func gitFrom(ctx context.Context) git.Git {
+	g, ok := ctx.Value(gitKey{}).(git.Git)
+	if !ok {
+		panic("cli: gitFrom called outside a command action")
+	}
+	return g
 }
 
 func unknownCommand(cmd *cli.Command, name string) error {

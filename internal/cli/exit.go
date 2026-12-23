@@ -15,6 +15,8 @@ const (
 	exitFailure = 1
 	// exitUsage: the command line itself is wrong (unknown command or flag, missing argument).
 	exitUsage = 2
+	// exitInterrupted: ended by Ctrl-C or SIGTERM; 128 + SIGINT, as shells report it.
+	exitInterrupted = 130
 )
 
 const libraryUnknownHelpTopic = 3

@@ -1,0 +1,124 @@
+// Package gittest gives tests git repositories that behave the same on every
+// machine: no user or system configuration, fixed identity and dates.
+package gittest
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/kencyke/git-drill/internal/git"
+	"github.com/kencyke/git-drill/internal/proc"
+)
+
+// Env returns the KEY=VALUE entries that isolate git from the machine it runs
+// on. home is a directory the test owns; nothing is read from the real one.
+func Env(home string) []string {
+	const (
+		name  = "Test Author"
+		email = "author@example.com"
+		date  = "2001-02-03T04:05:06Z"
+	)
+	return []string{
+		"HOME=" + home,
+		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_GLOBAL=" + os.DevNull,
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=init.defaultBranch",
+		"GIT_CONFIG_VALUE_0=main",
+		"GIT_AUTHOR_NAME=" + name,
+		"GIT_AUTHOR_EMAIL=" + email,
+		"GIT_AUTHOR_DATE=" + date,
+		"GIT_COMMITTER_NAME=" + name,
+		"GIT_COMMITTER_EMAIL=" + email,
+		"GIT_COMMITTER_DATE=" + date,
+		"GIT_TERMINAL_PROMPT=0",
+		"LC_ALL=C",
+		"TZ=UTC",
+	}
+}
+
+// inheritedRepoVars point git at one particular repository. They are set when
+// the tests themselves are started by git, for example from a pre-commit hook.
+var inheritedRepoVars = []string{
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+	"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX",
+}
+
+// Isolate applies Env to the test process until the test ends. Tests that call
+// it cannot run in parallel, as with any use of t.Setenv.
+func Isolate(t testing.TB) {
+	t.Helper()
+	for _, name := range inheritedRepoVars {
+		if _, set := os.LookupEnv(name); set {
+			t.Setenv(name, "") // registers the restore of the original value
+			if err := os.Unsetenv(name); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, entry := range Env(t.TempDir()) {
+		name, value, _ := strings.Cut(entry, "=")
+		t.Setenv(name, value)
+	}
+}
+
+// Repo is a repository in a temporary directory.
+type Repo struct {
+	// Dir is the root of the working tree, with symlinks resolved so that it
+	// compares equal to the paths git prints.
+	Dir string
+	t   testing.TB
+}
+
+// NewRepo isolates the test and creates an empty repository on branch main.
+func NewRepo(t testing.TB) Repo {
+	t.Helper()
+	Isolate(t)
+	return InitRepo(t)
+}
+
+// InitRepo creates a further repository in a test that is already isolated.
+func InitRepo(t testing.TB) Repo {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Repo{Dir: dir, t: t}
+	r.Git("init", "--quiet")
+	return r
+}
+
+// Git runs git in the repository and returns its output. A failure fails the test.
+func (r Repo) Git(args ...string) string {
+	r.t.Helper()
+	out, err := git.New(proc.Runner{}).In(r.Dir).Output(context.Background(), args...)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return out
+}
+
+// WriteFile writes a file below the root of the working tree, creating its directories.
+func (r Repo) WriteFile(name, content string) {
+	r.t.Helper()
+	path := filepath.Join(r.Dir, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		r.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// Commit commits everything in the working tree and returns the commit id.
+func (r Repo) Commit(message string) string {
+	r.t.Helper()
+	r.Git("add", "--all")
+	r.Git("commit", "--quiet", "--allow-empty", "-m", message)
+	return r.Git("rev-parse", "HEAD")
+}
