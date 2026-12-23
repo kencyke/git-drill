@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, so that a vulnerability published after the last change is still found.
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The newest patch release of this line is installed (check-latest), so that
+  # the standard library carries the current security fixes. go.mod states the
+  # minimum version and is not used to pick the toolchain.
+  GO_VERSION: "1.27"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      # The completion tests skip themselves where a shell is missing; install
+      # the shells so that they run.
+      - name: Install the shells the completion tests use
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends bash-completion zsh
+      - run: go test -race ./...
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          # Keep in step with golangciLintVersion in .devcontainer/devcontainer.json.
+          version: v2.16.0
+      - name: go.mod and go.sum are tidy
+        run: go mod tidy -diff
+      - name: shellcheck
+        run: shellcheck --shell=bash internal/completion/git-bridge.bash
+
+  vuln:
+    runs-on: ubuntu-latest
+    steps:
+      # Checks out the repository and sets up Go itself.
+      - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+        with:
+          go-version-input: ${{ env.GO_VERSION }}
+          check-latest: true
+          go-package: ./...

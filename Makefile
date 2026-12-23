@@ -1,5 +1,5 @@
-# Tool versions. The CI workflow pins the same golangci-lint and govulncheck
-# versions; change them together.
+# golangci-lint comes from the devcontainer; its version is set in
+# .devcontainer/devcontainer.json and, for CI, in .github/workflows/ci.yml.
 GOVULNCHECK_VERSION := v1.11.0
 
 # VERSION stamps the binary, e.g. `make build VERSION=v1.2.3`. Without it the
