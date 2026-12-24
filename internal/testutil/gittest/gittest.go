@@ -25,9 +25,13 @@ func Env(home string) []string {
 		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CONFIG_GLOBAL=" + os.DevNull,
-		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_COUNT=2",
 		"GIT_CONFIG_KEY_0=init.defaultBranch",
 		"GIT_CONFIG_VALUE_0=main",
+		// Lets a test use a repository on disk as a submodule, which git
+		// refuses by default.
+		"GIT_CONFIG_KEY_1=protocol.file.allow",
+		"GIT_CONFIG_VALUE_1=always",
 		"GIT_AUTHOR_NAME=" + name,
 		"GIT_AUTHOR_EMAIL=" + email,
 		"GIT_AUTHOR_DATE=" + date,
@@ -124,4 +128,12 @@ func (r Repo) Commit(message string) string {
 	r.Git("add", "--all")
 	r.Git("commit", "--quiet", "--allow-empty", "-m", message)
 	return r.Git("rev-parse", "HEAD")
+}
+
+// AddSubmodule commits sub, a repository of the same test, as a submodule at
+// path and returns the commit id.
+func (r Repo) AddSubmodule(sub Repo, path string) string {
+	r.t.Helper()
+	r.Git("submodule", "--quiet", "add", "--", sub.Dir, path)
+	return r.Commit("add submodule " + path)
 }
