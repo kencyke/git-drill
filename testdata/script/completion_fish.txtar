@@ -1,0 +1,75 @@
+# Asks fish for the candidates it would offer on TAB. The script is the
+# command-line library's and registers "git-drill" only: fish's git completion
+# hands "git drill ..." to the completions of the git-drill it finds on PATH.
+[!exec:fish] skip 'fish is not installed'
+
+# The script sourced in the shell, as from a config.fish.
+exec git drill completion fish
+cp stdout git-drill.fish
+exec fish sourced.fish
+cmp stdout want.txt
+
+# Pressing TAB only asks git-drill for candidates. fish hands the script a
+# command substitution as a word, and the script does not run it.
+exec fish hostile.fish
+! exists substituted
+
+# The script installed as a file. Nothing sources it: fish loads
+# "git-drill.fish" for the binary, and for "git drill" through git's completion.
+mkdir $HOME/.config/fish/completions
+cp git-drill.fish $HOME/.config/fish/completions/git-drill.fish
+exec fish installed.fish
+cmp stdout want.txt
+
+-- try.fish --
+# try <command line>: completes the end of the command line and prints the
+# candidates. fish puts a tab between a candidate and its description.
+function try
+    echo "$argv[1]<TAB> ->"
+    complete -C $argv[1] | string replace \t ': ' | string replace -r '^' '  '
+end
+-- lines.fish --
+try 'git-drill '
+try 'git-drill wo'
+try 'git drill '
+try 'git drill completion '
+try 'git drill man --'
+# git's options before the command do not reach git-drill.
+try 'git -C . drill worktree '
+-- sourced.fish --
+source try.fish
+source git-drill.fish
+source lines.fish
+-- installed.fish --
+source try.fish
+source lines.fish
+-- hostile.fish --
+source try.fish
+source git-drill.fish
+try 'git-drill (touch substituted) '
+try 'git drill (touch substituted) '
+-- want.txt --
+git-drill <TAB> ->
+  completion: print a shell completion script
+  help: Shows a list of commands or help for one command
+  man: print the manual page
+  worktree: create and remove worktrees that are ready to work in
+git-drill wo<TAB> ->
+  worktree: create and remove worktrees that are ready to work in
+git drill <TAB> ->
+  completion: print a shell completion script
+  help: Shows a list of commands or help for one command
+  man: print the manual page
+  worktree: create and remove worktrees that are ready to work in
+git drill completion <TAB> ->
+  bash: print the completion script for bash
+  fish: print the completion script for fish
+  help: Shows a list of commands or help for one command
+  zsh: print the completion script for zsh
+git drill man --<TAB> ->
+  --help: show help
+  --verbose: print each git command before it runs
+git -C . drill worktree <TAB> ->
+  add: create a worktree with its submodules and the ignored files it needs
+  help: Shows a list of commands or help for one command
+  remove: remove a worktree unless work would be lost with it

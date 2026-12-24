@@ -1,0 +1,45 @@
+#!/bin/sh
+# Checks what "make snapshot" built: the contents of the archives, and that
+# scripts/install.sh installs a working git-drill from the one for this machine.
+#
+# Usage: scripts/test-install.sh [<directory with the archives>]   (default: dist)
+set -eu
+
+dist="$(cd "${1:-dist}" && pwd)"
+
+work="$(mktemp -d)"
+# $work is expanded when the trap runs: its value is never read as shell code.
+trap 'rm -rf "$work"' EXIT
+
+echo "== archive contents"
+cat >"${work}/want" <<'LIST'
+LICENSE
+README.md
+completions/git-drill.bash
+completions/git-drill.fish
+completions/git-drill.zsh
+git-drill
+man/man1/git-drill.1
+LIST
+for archive in "${dist}"/git-drill_*.tar.gz; do
+    echo "${archive##*/}"
+    tar -tzf "${archive}" | grep -v '/$' | sort >"${work}/got"
+    diff "${work}/want" "${work}/got"
+done
+
+echo "== install.sh"
+prefix="${work}/prefix"
+GIT_DRILL_BASE_URL="file://${dist}" GIT_DRILL_PREFIX="${prefix}" sh "$(dirname "$0")/install.sh"
+
+echo "== the installed git-drill"
+PATH="${prefix}/bin:${PATH}"
+export PATH
+git drill --version
+# git answers --help with "man git-drill"; man finds the page next to the binary's prefix.
+MANPAGER='cat' git drill --help | grep -F 'git-drill - extra git commands'
+# The page names the same version as the binary.
+version="$(git drill --version | cut -d ' ' -f 3)"
+# The first line of the page is its title; roff writes a hyphen as "\-".
+sed -n '1s/\\-/-/gp' "${prefix}/share/man/man1/git-drill.1" | grep -F -- "git-drill ${version}" >/dev/null \
+    || { echo "the manual page does not carry version ${version}" >&2; exit 1; }
+echo "ok"

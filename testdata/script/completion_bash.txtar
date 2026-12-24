@@ -1,0 +1,97 @@
+# Drives bash's programmable completion the way pressing TAB does: bash calls
+# the function registered for the first word of the command line.
+[!exec:bash] skip 'bash is not installed'
+[!git-bash-completion] skip 'bash-completion and git''s completion for it are not installed'
+
+# The script sourced in the shell, as from a .bashrc.
+exec git drill completion bash
+cp stdout git-drill.bash
+exec bash --norc --noprofile sourced.bash
+cmp stdout want.txt
+
+# Pressing TAB only asks git-drill for candidates. It does not run a command
+# substitution that is on the command line, and does not write to the target
+# of a redirection, as evaluating the command line would.
+exec bash --norc --noprofile hostile.bash
+cmp stdout want-hostile.txt
+! exists substituted
+! exists redirected
+! exists --generate-shell-completion
+
+# The script installed as a file. Nothing sources it: bash-completion loads
+# "git-drill" for the binary, and git's completion loads it for "git drill".
+mkdir data/bash-completion/completions
+cp git-drill.bash data/bash-completion/completions/git-drill
+env XDG_DATA_HOME=$WORK/data
+exec bash --norc --noprofile installed.bash
+cmp stdout want-installed.txt
+
+-- try.bash --
+# try <word>...: completes the last word and prints the candidates.
+# LIST=1 try ...: as when bash lists the candidates instead of inserting one.
+try() {
+  COMP_WORDS=("$@")
+  COMP_CWORD=$(( $# - 1 ))
+  COMP_LINE="$*"
+  COMP_POINT=${#COMP_LINE}
+  COMP_TYPE=9
+  if [[ -n "${LIST:-}" ]]; then COMP_TYPE=63; fi
+  COMPREPLY=()
+  local spec fn
+  spec=$(complete -p "$1" 2>/dev/null) || { _completion_loader "$1"; spec=$(complete -p "$1"); }
+  fn=$(sed -n 's/.* -F \([^ ]*\) .*/\1/p' <<<"$spec")
+  "$fn" "$1" "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD-1]}"
+  echo "$*<TAB> -> ${COMPREPLY[*]}"
+}
+-- sourced.bash --
+source "$GIT_BASH_COMPLETION"
+source git-drill.bash
+source try.bash
+try git-drill ''
+try git drill ''
+try git drill comp
+try git drill completion ''
+try git drill man --
+try git -C / drill ''
+try git -c a.b=c drill completion ''
+LIST=1 try git drill comp
+# What git-drill prints: "<candidate>:<description>", with "\:" for a colon in the candidate.
+candidates() { printf '%s\n' 'refs\:heads:branches: local' 'plain' 'a\:b\:c'; }
+COMP_TYPE=63 __git_drill_complete candidates ''
+printf '%s\n' "${COMPREPLY[@]}"
+-- hostile.bash --
+source "$GIT_BASH_COMPLETION"
+source git-drill.bash
+source try.bash
+try git-drill '$(touch substituted)' ''
+try git drill '"$(touch substituted)"' ''
+try git-drill completion '>' redirected ''
+try git drill completion '>' redirected ''
+# The target of a redirection is a file name, which bash completes itself.
+try git drill completion '>' redir
+-- installed.bash --
+source "$BASH_COMPLETION"
+source try.bash
+try git drill ''
+try git-drill ''
+-- want.txt --
+git-drill <TAB> -> worktree man help completion
+git drill <TAB> -> worktree man help completion
+git drill comp<TAB> -> completion
+git drill completion <TAB> -> bash zsh fish help
+git drill man --<TAB> -> --help --verbose
+git -C / drill <TAB> -> worktree man help completion
+git -c a.b=c drill completion <TAB> -> bash zsh fish help
+git drill comp<TAB> -> completion  -- print a shell completion script
+refs:heads  -- branches: local
+plain
+a:b:c
+-- want-hostile.txt --
+git-drill $(touch substituted) <TAB> -> worktree man help completion
+git drill "$(touch substituted)" <TAB> -> worktree man help completion
+git-drill completion > redirected <TAB> -> bash zsh fish help
+git drill completion > redirected <TAB> -> bash zsh fish help
+git drill completion > redir<TAB> -> 
+-- want-installed.txt --
+git drill <TAB> -> worktree man help completion
+git-drill <TAB> -> worktree man help completion

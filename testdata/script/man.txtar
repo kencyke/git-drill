@@ -1,0 +1,21 @@
+# "git drill --help" is answered by git with "man git-drill", so it works only
+# once the page printed by "git drill man" is where man finds it.
+[!exec:man] skip 'man is not installed'
+
+exec git drill man
+stdout '^\.TH "GIT\\-DRILL" "1" '
+stdout '^\.SH "COMMANDS"$'
+! stderr .
+
+mkdir share/man/man1
+cp stdout share/man/man1/git-drill.1
+env MANPATH=$WORK/share/man
+env MANPAGER=cat
+env MANWIDTH=80
+
+exec git drill --help
+stdout 'git-drill - extra git commands'
+stdout 'git drill completion bash\|zsh\|fish'
+
+! exec git drill man extra
+stderr '^git-drill: unexpected argument ''extra''$'

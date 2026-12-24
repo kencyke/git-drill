@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+# Two jobs, so that nothing which runs code of the project or of its
+# dependencies can sign. build tests and builds, and leaves a draft release.
+# publish runs no such code: it attests the files of the draft and publishes.
+#
+# What this keeps apart is the signing, not the release itself: build can write
+# to the repository, so the archives are only as trustworthy as what runs there.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      # Creates the draft release and uploads the archives to it.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No step pushes with git, so the token is not left in .git/config.
+          persist-credentials: false
+          # goreleaser reads the tags and the history for the changelog.
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          check-latest: true
+          # A release is built from clean inputs, not from a cache that an
+          # earlier workflow run could have written.
+          cache: false
+      - run: go test ./...
+      # goreleaser is built from source at the version the Makefile names. Go
+      # checks every module of it against the public checksum database, so a
+      # release of goreleaser that was replaced after publication does not
+      # build. A downloaded goreleaser binary is only checked against a
+      # checksum file from the same release.
+      #
+      # This creates the release as a draft and uploads the archives to it.
+      - run: make release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The tag that started this run. Left to itself, goreleaser takes
+          # the first of the commit's tags in descending version order, and
+          # git puts v1.2.3-rc.1 before v1.2.3: a release tagged on the commit
+          # of its release candidate would be built as the candidate.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      # Reads the files of the draft release, and publishes it.
+      contents: write
+      # For the attestation: id-token gets the signing certificate that names
+      # this workflow run, attestations stores the result with the repository.
+      id-token: write
+      attestations: write
+    steps:
+      # The files as the release holds them, so that what is attested is what
+      # people download. There is no checkout, so gh is told the repository.
+      - name: Download the files of the draft release
+        run: gh release download "$GITHUB_REF_NAME" --dir dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      # The attestation is made for the checksums that checksums.txt lists:
+      # make sure they are those of the files.
+      - name: Check the files against checksums.txt
+        working-directory: dist
+        run: sha256sum --check --strict checksums.txt
+      # Records in a signed attestation, for every archive in checksums.txt,
+      # that this workflow run built it from this commit. SECURITY.md says how
+      # to check an archive against it.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+      # Published last: a release that is public has its attestation. If this
+      # job fails, the draft stays unpublished and the job can be run again.
+      # --verify-tag: publishing a draft whose tag is gone would create the
+      # tag anew, from the default branch.
+      - name: Publish the release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

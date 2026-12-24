@@ -1,0 +1,49 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - depguard
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - nolintlint
+  settings:
+    depguard:
+      rules:
+        # One place starts processes, so tracing, cancellation and the handling
+        # of git's environment variables cannot be bypassed.
+        processes:
+          files:
+            - "!**/internal/proc/**"
+          deny:
+            - pkg: os/exec
+              desc: start processes through internal/proc
+        # Keeps what a command does independent of how its command line is parsed.
+        command-line:
+          files:
+            - "!**/internal/cli/**"
+            - "!**/internal/manpage/**"
+          deny:
+            - pkg: github.com/urfave/cli/v3
+              desc: only internal/cli and internal/manpage know the command-line library
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    rules:
+      # Tests read golden files whose paths they build themselves.
+      - path: _test\.go
+        linters:
+          - gosec
+        text: G304
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/kencyke/git-drill

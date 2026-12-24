@@ -1,0 +1,133 @@
+.TH "GIT\-DRILL" "1" "" "git\-drill v0.0.0\-test" "git\-drill Manual"
+.SH "NAME"
+git\-drill \- extra git commands
+.SH "SYNOPSIS"
+.nf
+\fBgit drill\fR [<options>] <command> [<args>]
+\fBgit drill worktree\fR add|remove
+\fBgit drill man\fR
+\fBgit drill completion\fR bash|zsh|fish
+.fi
+.SH "DESCRIPTION"
+Run a command as "git drill <command>".
+.PP
+"git drill \-h" prints a summary of the commands and "git drill <command> \-h" the options of one command. "git drill \-\-help" opens the manual page.
+.SH "OPTIONS"
+.TP
+\fB\-\-verbose\fR
+Print each git command before it runs.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Show help.
+.TP
+\fB\-v\fR, \fB\-\-version\fR
+Print the version.
+.SH "COMMANDS"
+.SS "worktree"
+Create and remove worktrees that are ready to work in.
+.PP
+"git worktree add" leaves the submodules of the new worktree unpopulated and gives it none of the files that git ignores, such as .env. "git drill worktree add" creates a worktree that has both, and "git drill worktree remove" removes one unless work would be lost with it.
+.PP
+The worktrees are kept in one directory and are called by the name of their directory there. It is .worktrees in the main working tree, wherever the commands are run, unless the configuration variable drill.worktreeDir names another. A relative value is relative to the main working tree.
+.PP
+If that directory is inside the main working tree and git does not ignore it, "add" lists it in the info/exclude file of the repository. Otherwise "git add \-\-all" in the main working tree would record the worktrees as embedded repositories.
+.SS "worktree add <name> [<commit\-ish>]"
+Create a worktree with its submodules and the ignored files it needs.
+.PP
+Creates the worktree <name> as "git worktree add <path> [<commit\-ish>]" does. Without <commit\-ish> it checks out the branch <name>, which is created from HEAD if it does not exist. With <commit\-ish> it checks out that branch or commit.
+.PP
+It then copies ignored files from the working tree the command is run in, and checks out the submodules, recursively. To take the files and HEAD from another working tree, run the command there with "git \-C <directory> drill worktree add".
+.PP
+The files copied are those that match a pattern in the .worktreeinclude file at the top of that working tree and that git ignores. The file has the syntax of .gitignore and git does the matching, so a tracked file is never copied. A file that the new worktree already has is left as it is. Without a .worktreeinclude nothing is copied.
+.PP
+The path of the new worktree is printed on standard output and everything else on standard error:
+.PP
+.RS "4"
+.nf
+cd "$(git drill worktree add fix\-login)"
+.fi
+.RE
+.PP
+If a step after the creation of the worktree fails, the worktree is kept and the message says how to go on.
+.TP
+\fB\-b\fR \fI<new\-branch>\fR
+Create the branch new\-branch at <commit\-ish>, or at HEAD, and check it out.
+.TP
+\fB\-B\fR \fI<new\-branch>\fR
+As \-b, but reset new\-branch if it exists.
+.TP
+\fB\-d\fR, \fB\-\-detach\fR
+Check out <commit\-ish>, or HEAD, without a branch.
+.SS "worktree remove <name>"
+Remove a worktree unless work would be lost with it.
+.PP
+Removes the worktree <name> and keeps its branch.
+.PP
+git removes a worktree that has submodules only with \-\-force, which also turns off its check for changes. And each submodule of a worktree has a repository of its own, which is removed with the worktree. So this command looks first, and removes the worktree only if it finds none of these:
+.PP
+.RS "4"
+.nf
+changes and untracked files, in the worktree and in its submodules
+commits of a submodule that are on no remote, and its stashes
+commits on a detached HEAD that are on no branch, tag or remote
+.fi
+.RE
+.PP
+Otherwise it lists what it found, removes nothing and exits with status 3.
+.PP
+Ignored files do not count: they are removed with the worktree, as by "git worktree remove".
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+Remove the worktree without looking for work that is lost with it.
+.SS "man"
+Print the manual page.
+.PP
+Prints the git\-drill(1) manual page in roff format.
+.PP
+"git drill \-\-help" is answered by git, which runs "man git\-drill". That works once the page is where man looks for it. To install it for the current user:
+.PP
+.RS "4"
+.nf
+mkdir \-p ~/.local/share/man/man1
+git drill man > ~/.local/share/man/man1/git\-drill.1
+.fi
+.RE
+.SS "completion"
+Print a shell completion script.
+.PP
+Prints a script that completes both "git drill <TAB>" and "git\-drill <TAB>".
+.PP
+Completing "git drill <TAB>" also needs git's own completion for the shell to be set up.
+.PP
+bash, with the bash\-completion package. The file must be named git\-drill, because git's completion loads it by that name:
+.PP
+.RS "4"
+.nf
+mkdir \-p ~/.local/share/bash\-completion/completions
+git drill completion bash > ~/.local/share/bash\-completion/completions/git\-drill
+.fi
+.RE
+.PP
+zsh, for a directory that is in $fpath:
+.PP
+.RS "4"
+.nf
+git drill completion zsh > ~/.zfunc/_git\-drill
+.fi
+.RE
+.PP
+fish:
+.PP
+.RS "4"
+.nf
+git drill completion fish > ~/.config/fish/completions/git\-drill.fish
+.fi
+.RE
+.SS "completion bash"
+Print the completion script for bash.
+.SS "completion zsh"
+Print the completion script for zsh.
+.SS "completion fish"
+Print the completion script for fish.
+.SH "SEE ALSO"
+\fBgit\fR(1)

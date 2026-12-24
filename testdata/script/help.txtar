@@ -1,0 +1,30 @@
+# git runs the binary named git-drill for "git drill".
+exec git drill -h
+stdout '^   git drill \[global options\] <command> \[command options\] \[arguments\]$'
+stdout '^   man +print the manual page$'
+stdout '^   completion +print a shell completion script$'
+! stderr .
+
+# -h after a command is passed through to git-drill, unlike --help.
+exec git drill man -h
+stdout '^   git-drill man - print the manual page$'
+
+exec git drill --version
+stdout '^git-drill version \S+$'
+
+# git changes directory for -C before it starts git-drill.
+exec git -C sub drill --version
+stdout '^git-drill version \S+$'
+
+! exec git drill nope
+! stdout .
+cmp stderr unknown-command.txt
+
+! exec git drill --nope
+! stdout .
+stderr '^See ''git-drill -h''\.$'
+
+-- sub/.keep --
+-- unknown-command.txt --
+git-drill: 'nope' is not a git-drill command
+See 'git-drill -h'.

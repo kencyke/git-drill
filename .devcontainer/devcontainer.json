@@ -1,0 +1,26 @@
+{
+    "name": "git-drill",
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
+    "features": {
+        "ghcr.io/devcontainers/features/go:1": {
+            "version": "1.27",
+            "golangciLintVersion": "2.16.0"
+        }
+    },
+    "containerEnv": {
+        "GOTOOLCHAIN": "local"
+    },
+    "remoteUser": "vscode",
+    "customizations": {
+        "vscode": {
+            "settings": {
+                "files.insertFinalNewline": true
+            },
+            "extensions": [
+                "golang.go"
+            ]
+        }
+    }
+}

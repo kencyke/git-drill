@@ -32,3 +32,10 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+reference_codes/
+
+# Build outputs
+/build/
+/dist/
+/git-drill

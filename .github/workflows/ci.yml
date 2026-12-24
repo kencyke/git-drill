@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, so that a vulnerability published after the last change is still found.
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The newest patch release of this line is installed (check-latest), so that
+  # the standard library carries the current security fixes. go.mod states the
+  # minimum version and is not used to pick the toolchain.
+  GO_VERSION: "1.27"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No step pushes with git, so the token is not left in .git/config.
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      # The completion tests skip themselves where a shell is missing; install
+      # the shells so that they run.
+      - name: Install the shells the completion tests use
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends bash-completion fish zsh
+      - run: make test
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No step pushes with git, so the token is not left in .git/config.
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+          # The files hashed into the cache key. setup-go does not put the job's
+          # name in it, and a cache is never overwritten: with the same files,
+          # the first job to finish would decide what all of them restore.
+          cache-dependency-path: |
+            go.mod
+            .golangci.yml
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          # Keep in step with golangciLintVersion in .devcontainer/devcontainer.json.
+          version: v2.16.0
+      - name: go.mod and go.sum are tidy
+        run: go mod tidy -diff
+      - name: shellcheck
+        run: |
+          shellcheck scripts/*.sh
+          shellcheck --shell=bash internal/completion/git-drill.bash
+
+  vuln:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+          # A cache of its own, see lint; the Makefile names the govulncheck version.
+          cache-dependency-path: |
+            go.mod
+            Makefile
+      # govulncheck at the version the Makefile names, the one "make check"
+      # runs, and not whichever is the latest on the day.
+      - run: make vuln
+
+  # Builds the release archives the way a release does, without publishing,
+  # so that a broken release configuration shows up before a tag is pushed.
+  snapshot:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No step pushes with git, so the token is not left in .git/config.
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+          # A cache of its own, see lint.
+          cache-dependency-path: |
+            go.mod
+            .goreleaser.yaml
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          # Keep in step with GORELEASER_VERSION in the Makefile.
+          version: v2.20.7
+          install-only: true
+      - run: make snapshot GORELEASER=goreleaser
+      # Installs from the archive for this runner with scripts/install.sh and
+      # checks that "git drill --help" shows the installed manual page.
+      - run: make snapshot-test
