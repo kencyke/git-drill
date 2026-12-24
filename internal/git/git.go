@@ -80,6 +80,15 @@ func (g Git) WithStdin(stdin io.Reader) Git {
 	return g
 }
 
+// StdoutToStderr returns a Git whose Run sends what git prints on its standard
+// output to the user's standard error. A command whose own standard output is
+// for another program to read uses it for the git commands it shows to the
+// user.
+func (g Git) StdoutToStderr() Git {
+	g.runner.Stdout = g.runner.Stderr
+	return g
+}
+
 // Output runs git and returns what it printed, without the final newline.
 // git's stderr is not shown; it becomes part of the error if git fails.
 func (g Git) Output(ctx context.Context, args ...string) (string, error) {
