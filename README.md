@@ -33,6 +33,36 @@ git drill man > ~/.local/share/man/man1/git-drill.1
 git drill completion bash   # or zsh, fish; `git drill completion -h` says where each goes
 ```
 
+## Commands
+
+### `git drill worktree`
+
+`git worktree add` leaves the submodules of the new worktree unpopulated and gives it none of the files that git ignores, such as `.env`. And git removes a worktree that has submodules only with `--force`, which also turns off its check for changes.
+
+```sh
+cd "$(git drill worktree add fix-login)"   # branch fix-login, created from HEAD if it does not exist
+git drill worktree add review origin/main --detach
+git drill worktree remove fix-login
+```
+
+| Command | Does |
+|---|---|
+| `git drill worktree add <name> [<commit-ish>]` | creates the worktree as `git worktree add` does, with `-b`, `-B` and `--detach`, copies the ignored files it needs and checks out the submodules, recursively |
+| `git drill worktree remove <name>` | removes the worktree and keeps its branch, unless work would be lost with it |
+
+The worktrees are kept in `.worktrees` in the main working tree, wherever the commands are run. The configuration variable `drill.worktreeDir` names another directory. If the directory is inside the main working tree and git does not ignore it, `add` lists it in `.git/info/exclude`.
+
+The ignored files that `add` copies are those that match a pattern in `.worktreeinclude`, a file in the syntax of `.gitignore` at the top of the working tree the command is run in. Other tools that create worktrees read the same file. git does the matching, and a file is copied only if git ignores it, so `.worktreeinclude` can be committed:
+
+```gitignore
+.env
+config/secrets.json
+```
+
+`add` prints the path of the worktree on standard output and everything else on standard error. Setup that is the project's own, such as installing dependencies, is left to the caller.
+
+`remove` lists what would be lost and exits with status 3 if the worktree, or one of its submodules, has uncommitted changes or untracked files, if a submodule has commits that are on none of its remotes or has stashes, or if the worktree has commits on a detached HEAD that are on no branch, tag or remote. A submodule of a worktree has a repository of its own, which goes with the worktree. `--force` removes the worktree all the same. Ignored files do not count.
+
 ## Help
 
 | Command | Shows |
@@ -63,6 +93,7 @@ The devcontainer has everything needed: Go, git and golangci-lint.
 |---|---|
 | `main.go` | the entry point |
 | `internal/cli` | the command line: one file per command, which only reads flags and arguments |
+| `internal/worktree` | what `git drill worktree` does |
 | `internal/git` | running git and splitting its machine-readable output |
 | `internal/proc` | starting processes; the only package that imports `os/exec` |
 | `internal/manpage` | rendering the manual page from the command definitions |

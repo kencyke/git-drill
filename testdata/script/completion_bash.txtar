@@ -75,23 +75,23 @@ source try.bash
 try git drill ''
 try git-drill ''
 -- want.txt --
-git-drill <TAB> -> man help completion
-git drill <TAB> -> man help completion
+git-drill <TAB> -> worktree man help completion
+git drill <TAB> -> worktree man help completion
 git drill comp<TAB> -> completion
 git drill completion <TAB> -> bash zsh fish help
 git drill man --<TAB> -> --help --verbose
-git -C / drill <TAB> -> man help completion
+git -C / drill <TAB> -> worktree man help completion
 git -c a.b=c drill completion <TAB> -> bash zsh fish help
 git drill comp<TAB> -> completion  -- print a shell completion script
 refs:heads  -- branches: local
 plain
 a:b:c
 -- want-hostile.txt --
-git-drill $(touch substituted) <TAB> -> man help completion
-git drill "$(touch substituted)" <TAB> -> man help completion
+git-drill $(touch substituted) <TAB> -> worktree man help completion
+git drill "$(touch substituted)" <TAB> -> worktree man help completion
 git-drill completion > redirected <TAB> -> bash zsh fish help
 git drill completion > redirected <TAB> -> bash zsh fish help
 git drill completion > redir<TAB> -> 
 -- want-installed.txt --
-git drill <TAB> -> man help completion
-git-drill <TAB> -> man help completion
+git drill <TAB> -> worktree man help completion
+git-drill <TAB> -> worktree man help completion

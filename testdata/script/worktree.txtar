@@ -1,0 +1,74 @@
+# "git drill worktree add" makes a worktree with its submodules and the ignored
+# files that .worktreeinclude names. "git drill worktree remove" removes one
+# unless work would be lost with it.
+
+exec git init --quiet lib
+exec git -C lib add --all
+exec git -C lib commit --quiet -m lib
+exec git init --quiet app
+cd app
+exec git submodule --quiet add $WORK/lib vendor/lib
+exec git add --all
+exec git commit --quiet -m app
+
+# Standard output has the path alone, for cd "$(git drill worktree add topic)".
+exec git drill worktree add topic
+stdout '/app/\.worktrees/topic$'
+! stdout '\n.'
+stderr '^Copied 1 ignored file that \.worktreeinclude names\.$'
+exists .worktrees/topic/vendor/lib/lib.txt
+exists .worktrees/topic/.env
+! exists .worktrees/topic/debug.log
+exec git -C .worktrees/topic branch --show-current
+stdout '^topic$'
+
+# git ignores the worktrees in the main working tree.
+exec git status --porcelain
+! stdout .
+
+# Run in a linked worktree, the command still puts the new one next to it.
+cd .worktrees/topic
+exec git drill worktree add -b feature/second second
+cd $WORK/app
+exists .worktrees/second/vendor/lib/lib.txt
+exists .worktrees/second/.env
+exec git -C .worktrees/second branch --show-current
+stdout '^feature/second$'
+
+# Work that is only in the worktree keeps it, with exit status 3.
+cp $WORK/note.txt .worktrees/topic/vendor/lib/note.txt
+exec sh -c 'git drill worktree remove topic; test $? -eq 3'
+! stdout .
+stderr '^  \?\? vendor/lib/note\.txt$'
+stderr '^To remove it all the same: git drill worktree remove --force topic$'
+exists .worktrees/topic/vendor/lib/note.txt
+
+exec git drill worktree remove --force topic
+! stdout .
+! stderr .
+! exists .worktrees/topic
+exec git branch --list topic
+stdout topic
+
+# A worktree without such work goes without --force, submodule or not.
+exec git drill worktree remove second
+! exists .worktrees/second
+
+# A name is not a path.
+! exec git drill worktree add ../outside
+stderr '^git-drill: invalid worktree name ''\.\./outside'': '
+stderr '^See ''git-drill worktree add -h''\.$'
+
+-- lib/lib.txt --
+lib
+-- app/.gitignore --
+.env
+*.log
+-- app/.worktreeinclude --
+.env
+-- app/.env --
+SECRET=1
+-- app/debug.log --
+ignored, and not named in .worktreeinclude
+-- note.txt --
+not committed

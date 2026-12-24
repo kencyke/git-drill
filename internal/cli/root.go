@@ -56,6 +56,7 @@ func New(o Options) *cli.Command {
 "git drill -h" prints a summary of the commands and "git drill <command> -h" the options of one command. "git drill --help" opens the manual page.`,
 		Version: o.Version,
 		Commands: []*cli.Command{
+			worktreeCommand(),
 			manCommand(),
 		},
 		EnableShellCompletion:           true,

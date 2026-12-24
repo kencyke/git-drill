@@ -30,7 +30,7 @@ try drill completion ''
 try drill man --
 -- want.txt --
 compdef _git-drill git-drill
-git-drill <TAB> -> man:print the manual page help:Shows a list of commands or help for one command completion:print a shell completion script
-drill <TAB> -> man:print the manual page help:Shows a list of commands or help for one command completion:print a shell completion script
+git-drill <TAB> -> worktree:create and remove worktrees that are ready to work in man:print the manual page help:Shows a list of commands or help for one command completion:print a shell completion script
+drill <TAB> -> worktree:create and remove worktrees that are ready to work in man:print the manual page help:Shows a list of commands or help for one command completion:print a shell completion script
 drill completion <TAB> -> bash:print the completion script for bash zsh:print the completion script for zsh fish:print the completion script for fish help:Shows a list of commands or help for one command
 drill man --<TAB> -> --help:show help --verbose:print each git command before it runs

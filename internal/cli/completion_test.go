@@ -59,8 +59,9 @@ func TestCompletionCandidates(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "commands", args: []string{"--generate-shell-completion"}, want: "man:print the manual page\nhelp:Shows a list of commands or help for one command\ncompletion:print a shell completion script\n"},
+		{name: "commands", args: []string{"--generate-shell-completion"}, want: "worktree:create and remove worktrees that are ready to work in\nman:print the manual page\nhelp:Shows a list of commands or help for one command\ncompletion:print a shell completion script\n"},
 		{name: "shells", args: []string{"completion", "--generate-shell-completion"}, want: "bash:print the completion script for bash\nzsh:print the completion script for zsh\nfish:print the completion script for fish\nhelp:Shows a list of commands or help for one command\n"},
+		{name: "commands of a command", args: []string{"worktree", "--generate-shell-completion"}, want: "add:create a worktree with its submodules and the ignored files it needs\nremove:remove a worktree unless work would be lost with it\nhelp:Shows a list of commands or help for one command\n"},
 		{name: "flags", args: []string{"man", "-", "--generate-shell-completion"}, want: "--help:show help\n--verbose:print each git command before it runs\n"},
 	}
 	for _, tt := range tests {
