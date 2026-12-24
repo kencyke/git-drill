@@ -1,6 +1,8 @@
 {
     "name": "git-drill",
-    "image": "mcr.microsoft.com/devcontainers/base:trixie",
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
     "features": {
         "ghcr.io/devcontainers/features/go:1": {
             "version": "1.27",

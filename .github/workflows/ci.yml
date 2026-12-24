@@ -41,7 +41,7 @@ jobs:
       # the shells so that they run.
       - name: Install the shells the completion tests use
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends bash-completion zsh
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends bash-completion fish zsh
       - run: make test
 
   lint:
